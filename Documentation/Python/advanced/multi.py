@@ -13,20 +13,6 @@ Process: An instance of a program (e.g a Python interpreter)
 - More memory
 - IPC (inter-process communication) is more complicated
 
-
-Threads: An entity within a process that can be scheduled (also known as "lightweight process")
-A process can spawn multiple threads.
-
-+ All threads within a process share the same memory
-+ Lightweight
-+ Starting a thread is faster than starting a process
-+ Great for I/O-bound tasks
-
-- Threading is limited by GIL: Only one thread at a time
-- No effect for CPU-bound tasks
-- Not interruptable/killable
-- Careful with race condition
-
 GIL: Global Interpreter Lock
 - A lock that allows only one thread at a time to execute in Python
 
@@ -38,74 +24,82 @@ GIL: Global Interpreter Lock
     - use Python as a wrapper for third-party libraries (C/C++) -> numpy, scipy
 """
 
-# from multiprocessing import Process
-# import os
-# import time
-# import multiprocessing
-
-# NUM_CPU = os.cpu_count()
-
-# processes = []
-# num_processes = NUM_CPU
-
-# sqr_num = lambda x : x ** 2
-
-# def square_numbers():
-#     for i in range(100):
-#         sqr_num(i)
-#         time.sleep(0.1)
-
-
-# if __name__ == '__main__':
-
-#     # create processes
-#     for i in range(num_processes):
-#         p = Process(target = square_numbers)
-#         processes.append(p)
-
-
-#     # start
-#     for p in processes:
-#         p.start()
-
-#     # join
-#     for p in processes:
-#         p.join()
-
-#     print("end_main")
-
-
-
-
-from threading import Thread
+from multiprocessing import Process, Value, Array, Lock, Pool
+from multiprocessing import Queue
 import os
 import time
 
-sqr_num = lambda x : x**2
+NUM_CPU = os.cpu_count()
 
-def square_numbers(n = 100):
-    for i in range(n):
-        sqr_num(i)
-        time.sleep(0.1)
+processes = []
+num_processes = NUM_CPU
 
-if __name__ == "__main__":
-    threads = []
-    num_threads = 10
+sqr_num = lambda x : x ** 2
 
-    # create a thread
-    for i in range(num_threads):
-        t = Thread(target=square_numbers, args = [100])
-        threads.append(t)
+def add_100(numbers, lock):
+    for i in range(100):
+        time.sleep(0.01)
+        
+        for i in range(len(numbers)):
+            with lock:
+                numbers[i] += 1
 
-    # stsart
-    for t in threads:
-        t.start()
+def square(numbers, queue):
+    for i in numbers:
+        queue.put(i * i)
+
+def make_negative(numbers, queue):
+    for i in numbers:
+        queue.put(-1 * i)
+
+def cube(number):
+    return number * number * number
+
+
+if __name__ == '__main__':
+
+
+    numbers = range(10)
+    pool = Pool()
+
+    # map, apply, join, close
+    result = pool.map(cube, numbers) # automatically allocate processes
+    # pool.apply(cube, numbers[0])
+
+    pool.close()
+    pool.join()
+    print(result)
+
+    # numbers = range(1, 6)
+    # q = Queue()
     
-    # join
-    for t in threads:
-        t.join()
-    
-    print("end main")
+    # p1 = Process(target = square, args = (numbers, q))
+    # p2 = Process(target = make_negative, args = (numbers, q))
 
+    # p1.start()
+    # p2.start()
+
+    # p1.join()
+    # p2.join()
+
+    # while not q.empty():
+    #     print(q.get())
+
+
+
+    # shared_array = Array("d", [0.0, 100.0, 200.0])
+    # lock = Lock()
+    # print("Array at beginnning is", shared_array[:])
+
+    # p1 = Process(target = add_100, args = (shared_array, lock))
+    # p2 = Process(target = add_100, args = (shared_array, lock))
+    
+    # p1.start()
+    # p2.start()
+
+    # p1.join()
+    # p2.join()
+
+    # print("number at end is", shared_array[:])
 
 
